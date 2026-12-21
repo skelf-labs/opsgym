@@ -46,7 +46,12 @@ on <https://test.pypi.org> and temporarily setting
    - `pyproject.toml` → `[project] version`
    - `src/opsgym/__init__.py` → `__version__`
    - `CITATION.cff` → `version` (not checked by the workflow; keep it in step)
-3. Optional dry run: **Actions → Release → Run workflow** on `main`. It runs the
+3. Rename the `## [Unreleased]` section of `CHANGELOG.md` to
+   `## [X.Y.Z] - YYYY-MM-DD` (and start a new empty `## [Unreleased]` above it).
+   On the tag push, the workflow creates the GitHub Release with that section as
+   its notes before publishing to PyPI. If the section is missing, the release
+   job fails and nothing is published.
+4. Optional dry run: **Actions → Release → Run workflow** on `main`. It runs the
    build and every check, and skips the publish job.
    Or locally:
 
@@ -55,7 +60,7 @@ on <https://test.pypi.org> and temporarily setting
    rm -rf dist && python -m build && python -m twine check --strict dist/*
    ```
 
-4. Tag and push (this is the release):
+5. Tag and push (this is the release):
 
    ```bash
    git switch main && git pull --ff-only
@@ -63,7 +68,7 @@ on <https://test.pypi.org> and temporarily setting
    git push origin v0.1.0
    ```
 
-5. If you added a required reviewer, approve the `pypi` deployment in the
+6. If you added a required reviewer, approve the `pypi` deployment in the
    workflow run. Then check <https://pypi.org/project/opsgym/> and, from a
    clean venv:
 
@@ -72,7 +77,7 @@ on <https://test.pypi.org> and temporarily setting
    python -c "import gymnasium, opsgym; gymnasium.make('OpsGym/Knapsack-Easy-v0')"
    ```
 
-6. After the first release, update the README line that says the release is not
+7. After the first release, update the README line that says the release is not
    on PyPI, and the install instructions, to `pip install opsgym`.
 
 A version can be uploaded to PyPI only once. If a release is broken, fix it,
