@@ -155,15 +155,23 @@ fixed in the first commit, before any baseline was run:
 Only final-evaluation code reads the test split: `benchmarks/benchmark.py` (the
 default `--split test`), the language-model harness, `opsgym export --split test`,
 the verifiers taskset (an evaluation set, `split="test"` by default) and the
-streams' evaluation sets. Two run-time tools enforce the seal:
+streams' evaluation sets. The run-time tools cover different scopes:
 
 - `with opsgym.splits.sealed(): ...` makes `opsgym.generate` raise
   `SealedSeedError` on any test-split seed. The `--split dev` benchmark path runs
-  every cell inside it. Wrap your own development or training loop in it.
+  every cell inside it. The context is per-thread and re-entrant; wrap your own
+  single-threaded development or training loop in it.
+- Set `OPSGYM_SEAL_TEST=1` (or call `opsgym.splits.seal_process()`) to seal all
+  threads and child processes that inherit the environment. Set it before
+  starting child processes; it does not update already-running processes. The
+  seal remains active while the variable is set to `1`. It is an accidental
+  test-seed guard, not a security sandbox.
 - `opsgym.splits.watch()` records every test-split task generated inside it.
 
 [`tests/test_splits_seal.py`](../tests/test_splits_seal.py) fails if:
 
+- the process seal fails to reject test seeds in the main thread, a thread pool
+  or a spawned child process;
 - any of the 42 IDs, with its default split, draws a test seed (reset and step);
 - the reasoning-gym dataset's default, the `dev` and `train` exports, stream training
   or the `--split dev` benchmark path generates a test-split task;

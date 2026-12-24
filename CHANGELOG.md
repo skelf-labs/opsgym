@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `OPSGYM_SEAL_TEST=1` / `opsgym.splits.seal_process()` seal the test split in every thread and child process; `sealed()` is documented as per-thread (#31).
+
 ## [0.2.0] - 2026-12-24
 
 **Breaking:** opsgym now requires Python 3.11 or newer. Python 3.10 (end of life) is no

@@ -18,21 +18,24 @@ evaluation code: ``benchmarks/benchmark.py`` (the committed baselines), the
 language-model harness, ``opsgym export --split test``, the verifiers taskset and
 the streams' evaluation sets. Development code (heuristics, prompt templates,
 adapter defaults, the ``--split dev`` benchmark path, stream training) uses ``dev``
-and ``train`` seeds only. Two tools enforce this:
+and ``train`` seeds only. The following tools enforce this:
 
 * :func:`sealed`: inside this block, :func:`opsgym.generate` refuses test-split
-  seeds with :class:`SealedSeedError`. Development loops can run inside it.
+  seeds with :class:`SealedSeedError`. The context is local to the calling thread.
+* :func:`seal_process` (or ``OPSGYM_SEAL_TEST=1``): seals every thread and newly
+  started child processes that inherit the environment.
 * :func:`watch`: records every test-split task generated inside the block, sealed
   or not. ``tests/test_splits_seal.py`` uses it as a tripwire on every adapter
   default and on the development path of the benchmark.
 
-Outside :func:`sealed`, ``opsgym.generate`` accepts any seed in the table, so evaluation
+When neither seal is active, ``opsgym.generate`` accepts any seed in the table, so evaluation
 harnesses and examples keep working unchanged. The roles line has its own,
 stricter seal (``opsgym.roles.seal``); the streams have ``opsgym.streams.sealed``.
 """
 
 from __future__ import annotations
 
+import os
 import threading
 from contextlib import contextmanager
 from typing import Dict, Iterator, List, Tuple
@@ -50,7 +53,7 @@ _watchers: List[List[Tuple[str, str, int]]] = []
 
 
 class SealedSeedError(RuntimeError):
-    """Raised when a test-split task is generated inside :func:`sealed`."""
+    """Raised when a test-split task is generated while either seal is active."""
 
 
 def split_of(seed: int) -> str:
@@ -76,13 +79,25 @@ def is_test_seed(seed: int) -> bool:
 
 
 def is_sealed() -> bool:
-    return getattr(_state, "depth", 0) > 0
+    """Whether the current thread or the entire process has the test split sealed."""
+    return os.environ.get("OPSGYM_SEAL_TEST") == "1" or getattr(_state, "depth", 0) > 0
+
+
+def seal_process() -> None:
+    """Seal all threads and child processes that inherit the environment.
+
+    Set this before launching child processes; already running processes are not
+    affected. The process seal stays active while ``OPSGYM_SEAL_TEST=1``.
+    """
+    os.environ["OPSGYM_SEAL_TEST"] = "1"
 
 
 @contextmanager
 def sealed() -> Iterator[None]:
     """Run the enclosed block with the test split sealed (re-entrant, per thread):
-    :func:`opsgym.generate` raises :class:`SealedSeedError` on a test-split seed."""
+    :func:`opsgym.generate` raises :class:`SealedSeedError` on a test-split seed.
+    Use :func:`seal_process` or ``OPSGYM_SEAL_TEST=1`` for multi-threaded or
+    multi-process loops."""
     _state.depth = getattr(_state, "depth", 0) + 1
     try:
         yield

@@ -16,7 +16,10 @@ if development code reads it:
 import ast
 import importlib.util
 import json
+import multiprocessing
+import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import gymnasium as gym
@@ -67,6 +70,64 @@ def test_seal_is_reentrant_and_watch_records_everything():
                 opsgym.generate("knapsack", 4, "easy")
         opsgym.generate("knapsack", 10_004, "easy")
     assert seen == [("knapsack", "easy", 3), ("knapsack", "easy", 4)]
+    assert not splits.is_sealed()
+
+
+def _exercise_process_seal(expected):
+    """Top-level worker so spawn imports it instead of inheriting thread state."""
+    if expected:
+        with pytest.raises(splits.SealedSeedError):
+            opsgym.generate("knapsack", 3, "easy")
+    else:
+        assert opsgym.generate("knapsack", 3, "easy").seed == 3
+    assert splits.is_sealed() is expected
+    for seed in (10_000, 20_000):
+        assert opsgym.generate("knapsack", seed, "easy").seed == seed
+
+
+@pytest.mark.parametrize("value", [None, "0", "1"])
+@pytest.mark.parametrize("worker", ["main", "thread", "spawn"])
+def test_process_seal_in_main_thread_worker_and_spawn(monkeypatch, value, worker):
+    if value is None:
+        monkeypatch.delenv("OPSGYM_SEAL_TEST", raising=False)
+    else:
+        monkeypatch.setenv("OPSGYM_SEAL_TEST", value)
+    expected = value == "1"
+    if worker == "main":
+        _exercise_process_seal(expected)
+        return
+    if worker == "thread":
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(_exercise_process_seal, expected).result(timeout=30)
+        return
+    ctx = multiprocessing.get_context("spawn")
+    process = ctx.Process(target=_exercise_process_seal, args=(expected,))
+    process.start()
+    try:
+        process.join(timeout=30)
+        assert process.exitcode == 0
+    finally:
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        process.close()
+
+
+def test_process_seal_helper_preserves_thread_local_seal(monkeypatch):
+    # Track the original value before the helper mutates os.environ directly.
+    monkeypatch.setenv("OPSGYM_SEAL_TEST", "0")
+    with splits.sealed():
+        assert splits.is_sealed()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            assert not executor.submit(splits.is_sealed).result(timeout=30)
+        splits.seal_process()
+        assert os.environ["OPSGYM_SEAL_TEST"] == "1"
+    assert splits.is_sealed()
+    # An inner thread-local scope must not undo the process-wide seal.
+    with splits.sealed():
+        assert splits.is_sealed()
+    assert splits.is_sealed()
+    monkeypatch.delenv("OPSGYM_SEAL_TEST")
     assert not splits.is_sealed()
 
 
