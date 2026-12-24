@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `opsgym.generate` rejects seeds beyond the train split (`2**31` and up), which `split_of` and the export could not place (#22).
+
 ## [0.1.0] - 2026-12-24
 
 First release.
