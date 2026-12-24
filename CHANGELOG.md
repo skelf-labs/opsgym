@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A property test that every family's checker, and the roles verifier, returns violations instead of raising on arbitrary malformed answers (#24).
+
 ### Fixed
 
 - `opsgym.verify` rejects an unknown `reward_mode` even when the answer does not parse (#21).
