@@ -10,7 +10,7 @@ the definitions.
 - [Reward](#reward)
 - [Answer extraction](#answer-extraction)
 - [Seeds, determinism and versions](#seeds-determinism-and-versions)
-- Families: [jobshop](#jobshop) · [cvrp](#cvrp) · [knapsack](#knapsack) ·
+- Families: [jobshop](#jobshop) · [cvrp](#cvrp) · [vrptw](#vrptw) · [knapsack](#knapsack) ·
   [rostering](#rostering) · [order_batching](#order_batching) ·
   [jobshop_repair](#jobshop_repair) · [roster_repair](#roster_repair)
 
@@ -201,6 +201,31 @@ grows exponentially.
   none fits, return to the depot and start a new route.
 - `random`: a random customer order, cut into consecutive routes whenever the next
   customer would exceed the capacity. Always feasible.
+
+## vrptw
+
+[`families/vrptw.py`](../src/opsgym/families/vrptw.py). Capacitated vehicle
+routing with time windows. Use `opsgym.generate("vrptw", seed)` and
+`opsgym.verify(task, answer, reward_mode="feasibility")`. The reference solver,
+baselines and Gymnasium environment are still pending.
+
+**Instance.** The [cvrp](#cvrp) presets, demands, capacity and distances apply.
+Travel time equals distance. Each customer has a positive integer service time
+in `service_times` and a `[ready, due]` entry in `time_windows`. The depot has
+zero service time and window `[0, horizon]`. The generator sets windows around
+a feasible schedule and uses its last return time as the horizon. The schedule
+is omitted from the instance and prompt.
+
+**Answer.** `{"routes": [[c, ...], ...]}` lists customers in visiting order per
+vehicle. Omit the depot. Empty routes are ignored.
+
+**Feasibility.** Visit each customer exactly once and respect vehicle capacity.
+Each vehicle leaves the depot at time zero. Service starts at
+`max(arrival, ready)`, which must be at most `due`. The vehicle leaves after
+service and must return to the depot by the horizon.
+
+**Objective.** Minimise total distance including all depot trips. Waiting and
+service affect feasibility only.
 
 ## knapsack
 

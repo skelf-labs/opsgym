@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `vrptw` (part 1): generator, prompt and exact checker for capacitated routing with time windows, not yet registered as an environment (#32).
 - `OPSGYM_SEAL_TEST=1` / `opsgym.splits.seal_process()` seal the test split in every thread and child process; `sealed()` is documented as per-thread (#31).
 
 ## [0.2.0] - 2026-12-24
