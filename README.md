@@ -172,7 +172,9 @@ From the command line:
 ```bash
 opsgym families                                          # list the families
 opsgym generate cvrp --seed 3 --difficulty hard --prompt # print a prompt
+opsgym families --json # list families and presets as JSON
 opsgym generate cvrp --seed 3 --difficulty hard --solve > task.json
+opsgym generate knapsack --difficulty easy --params '{"n_items": 5}'
 opsgym verify task.json answer.txt                       # score a model's answer
 opsgym export --split test --n 100 --out test.jsonl      # a fixed evaluation set
 ```

@@ -13,15 +13,49 @@ from .export import iter_rows, to_hf_dataset, write_jsonl
 from .splits import SPLITS
 
 
-def _families(_: argparse.Namespace) -> int:
+def _families(a: argparse.Namespace) -> int:
+    if a.json:
+        rows = []
+        for name in FAMILIES:
+            fam = get_family(name)
+            rows.append(
+                {
+                    "name": fam.name,
+                    "title": fam.title,
+                    "sense": fam.sense,
+                    "objective_name": fam.objective_name,
+                    "repair": fam.repair,
+                    "presets": {
+                        difficulty: dict(params)
+                        for difficulty, params in fam.presets.items()
+                    },
+                }
+            )
+        print(json.dumps(rows, indent=2))
+        return 0
     for name in FAMILIES:
         fam = get_family(name)
-        print(f"{name:16s} {fam.sense}  {fam.objective_name:28s} {fam.title}")
+        print(f"{name:16s} {fam.sense} {fam.objective_name:28s} {fam.title}")
     return 0
 
 
 def _generate(a: argparse.Namespace) -> int:
-    task = generate(a.family, a.seed, a.difficulty, solve=a.solve, time_limit=a.time_limit)
+    params = None
+    if a.params is not None:
+        try:
+            params = json.loads(a.params)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid --params JSON: {exc.msg}") from exc
+        if not isinstance(params, dict):
+            raise ValueError("--params must be a JSON object")
+    task = generate(
+        a.family,
+        a.seed,
+        a.difficulty,
+        params=params,
+        solve=a.solve,
+        time_limit=a.time_limit,
+    )
     if a.prompt:
         print(task.prompt)
     else:
@@ -68,12 +102,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(prog="opsgym", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("families", help="list the task families").set_defaults(fn=_families)
+    f = sub.add_parser("families", help="list the task families")
+    f.add_argument("--json", action="store_true", help="print the families as JSON")
+    f.set_defaults(fn=_families)
 
     g = sub.add_parser("generate", help="print one task as JSON (or its prompt)")
     g.add_argument("family", choices=FAMILIES)
     g.add_argument("--seed", type=int, default=0)
     g.add_argument("--difficulty", choices=DIFFICULTIES, default="medium")
+    g.add_argument("--params", help="parameter overrides as a JSON object")
     g.add_argument("--solve", action="store_true", help="include the reference solution")
     g.add_argument("--prompt", action="store_true", help="print only the natural-language prompt")
     g.add_argument("--pretty", action="store_true")
@@ -104,7 +141,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         return args.fn(args)
     except (OSError, ValueError, KeyError) as exc:
-        print(f"opsgym: error: {exc}", file=sys.stderr)
+        print(f"opsgym {args.cmd}: error: {exc}", file=sys.stderr)
         return 2
 
 
