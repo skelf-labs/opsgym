@@ -44,7 +44,11 @@ def check_routes(inst: Instance, answer: Any) -> Check:
     for i, r in enumerate(routes):
         for c in r:
             if c < 1 or c > n:
-                v.add(f"route {i}: {c} is not a customer (customers are 1..{n}; do not list the depot 0)")
+                try:
+                    label = str(c)
+                except ValueError:  # A parsed dict can exceed Python's integer-to-string limit.
+                    label = "an oversized integer"
+                v.add(f"route {i}: {label} is not a customer (customers are 1..{n}; do not list the depot 0)")
             else:
                 seen[c] = seen.get(c, 0) + 1
     for c in range(1, n + 1):

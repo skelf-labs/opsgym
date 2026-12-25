@@ -1,8 +1,8 @@
 """Task families. Importing this package registers every family, in this order."""
 
-from . import jobshop, cvrp, knapsack, rostering, batching, jobshop_repair, roster_repair  # noqa: F401
+from . import jobshop, cvrp, knapsack, rostering, batching, jobshop_repair, roster_repair, vrptw  # noqa: F401
 
-#: Family names in registration order.
+#: Released families. vrptw is available for generation and feasibility checks only.
 FAMILIES = (
     "jobshop",
     "cvrp",
