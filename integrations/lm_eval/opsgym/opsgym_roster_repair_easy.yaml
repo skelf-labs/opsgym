@@ -1,0 +1,5 @@
+include: _template.yaml
+task: opsgym_roster_repair_easy
+dataset_kwargs:
+  family: roster_repair
+  difficulty: easy

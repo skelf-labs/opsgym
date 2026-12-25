@@ -1,0 +1,19 @@
+group: opsgym
+task:
+  - opsgym_jobshop_easy
+  - opsgym_cvrp_easy
+  - opsgym_knapsack_easy
+  - opsgym_rostering_easy
+  - opsgym_order_batching_easy
+  - opsgym_jobshop_repair_easy
+  - opsgym_roster_repair_easy
+aggregate_metric_list:
+  - metric: reward
+    aggregation: mean
+    weight_by_size: true
+  - metric: feasible
+    aggregation: mean
+    weight_by_size: true
+  - metric: optimal
+    aggregation: mean
+    weight_by_size: true

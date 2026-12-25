@@ -34,6 +34,7 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=7", "hypothesis>=6"]
 hf = ["datasets>=2.18"]
+lm-eval = ["lm-eval>=0.4.13", "datasets>=2.18"]
 reasoning-gym = ["reasoning-gym>=0.1.25"]
 verifiers = ["verifiers>=0.5.1; python_version >= '3.11'"]
 inspect = ["inspect_ai>=0.3.298; python_version >= '3.11'"]

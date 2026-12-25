@@ -1,0 +1,5 @@
+include: _template.yaml
+task: opsgym_knapsack_easy
+dataset_kwargs:
+  family: knapsack
+  difficulty: easy

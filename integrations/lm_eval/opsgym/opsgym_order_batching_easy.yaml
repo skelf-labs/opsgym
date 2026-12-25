@@ -1,0 +1,5 @@
+include: _template.yaml
+task: opsgym_order_batching_easy
+dataset_kwargs:
+  family: order_batching
+  difficulty: easy
