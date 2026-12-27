@@ -63,7 +63,10 @@ def test_cli_generate_params(capsys):
     assert "+custom-" in task["id"]
 
 
-@pytest.mark.parametrize("params", ["{not json", "[1]", '{"nope": 1}'])
+@pytest.mark.parametrize(
+    "params",
+    ["{not json", "[1]", '{"nope": 1}', '{"n_items": NaN}', '{"n_items": Infinity}', '{"n_items": -Infinity}'],
+)
 def test_cli_generate_bad_params(capsys, params):
     args = ["generate", "knapsack", "--params", params]
     assert main(args) == 2

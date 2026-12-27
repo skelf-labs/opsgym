@@ -39,11 +39,15 @@ def _families(a: argparse.Namespace) -> int:
     return 0
 
 
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"invalid --params JSON: {value} is not a JSON number")
+
+
 def _generate(a: argparse.Namespace) -> int:
     params = None
     if a.params is not None:
         try:
-            params = json.loads(a.params)
+            params = json.loads(a.params, parse_constant=_reject_constant)
         except json.JSONDecodeError as exc:
             raise ValueError(f"invalid --params JSON: {exc.msg}") from exc
         if not isinstance(params, dict):
