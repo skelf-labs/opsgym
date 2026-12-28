@@ -1,0 +1,5 @@
+include: _template.yaml
+task: opsgym_cvrp_medium
+dataset_kwargs:
+  family: cvrp
+  difficulty: medium

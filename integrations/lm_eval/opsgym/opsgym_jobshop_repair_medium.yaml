@@ -1,0 +1,5 @@
+include: _template.yaml
+task: opsgym_jobshop_repair_medium
+dataset_kwargs:
+  family: jobshop_repair
+  difficulty: medium

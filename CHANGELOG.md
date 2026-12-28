@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The lm-evaluation-harness integration covers all seven base families: CVRP, job shop, job shop repair, knapsack, order batching, roster repair, and rostering. Try the [offline dummy-model example](integrations/lm_eval/README.md) on `opsgym_knapsack_easy` (#56).
 - `opsgym families --json` and `opsgym generate --params` (#28).
 - `OPSGYM_SEAL_TEST=1` / `opsgym.splits.seal_process()` seal the test split in every thread and child process; `sealed()` is documented as per-thread (#31).
 

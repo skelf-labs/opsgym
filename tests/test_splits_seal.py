@@ -41,6 +41,7 @@ EVALUATION_READERS = {
     "src/opsgym/baselines/llm.py",  # the language-model harness (evaluation)
     "src/opsgym/cli.py",  # `opsgym export --split test` writes an evaluation set
     "src/opsgym_verifiers/taskset.py",  # an evaluation taskset by default
+    "integrations/lm_eval/opsgym/utils.py",  # external evaluation task group
     "benchmarks/benchmark.py",  # the committed baselines
     "benchmarks/roles_benchmark.py",
     "benchmarks/streams_benchmark.py",
