@@ -14,7 +14,7 @@ annotated-doc==0.0.7
     # via typer
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.22.0
+anthropic==2.25.0
     # via verifiers
 antlr4-python3-runtime==4.13.2
     # via latex2sympy2-extended
@@ -27,14 +27,14 @@ anyio==4.16.0
     #   openai
     #   sse-starlette
     #   starlette
-arckit==0.1.0
+arckit==1.0.1
     # via reasoning-gym
 attrs==26.1.0
     # via
     #   aiohttp
     #   jsonschema
     #   referencing
-bfi==1.0.4
+bfi==1.1.1
     # via reasoning-gym
 cellpylib==2.4.0
     # via reasoning-gym
@@ -60,7 +60,7 @@ colorama==0.4.6 ; sys_platform == 'win32'
     #   pytest
     #   tqdm
     #   typer
-connectrpc==0.11.1
+connectrpc==0.14.0
     # via prime-sandboxes
 contourpy==1.3.3 ; python_full_version < '3.12'
     # via matplotlib
@@ -84,7 +84,7 @@ drawsvg==2.5.1
     # via arckit
 farama-notifications==0.0.6
     # via gymnasium
-filelock==4.6.1
+filelock==4.7.0
     # via
     #   datasets
     #   huggingface-hub
@@ -110,7 +110,7 @@ hf-xet==1.8.2 ; platform_machine == 'AMD64' or platform_machine == 'ARM64' or pl
     # via huggingface-hub
 httpcore==1.0.9
     # via httpx
-httpcore2==2.18.1 ; sys_platform != 'emscripten'
+httpcore2==2.18.2 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.29.0
     # via
@@ -118,7 +118,7 @@ httpx==0.29.0
     #   prime-sandboxes
     #   prime-tunnel
     #   verifiers
-httpx2==2.18.1
+httpx2==2.18.2
     # via
     #   anthropic
     #   huggingface-hub
@@ -132,7 +132,7 @@ huggingface-hub==2.8.0
     #   kernels
     #   tokenizers
     #   transformers
-hypothesis==6.177.0
+hypothesis==6.179.0
     # via opsgym (pyproject.toml)
 idna==3.22
     # via
@@ -147,7 +147,7 @@ iniconfig==2.3.1
     # via pytest
 jinja2==3.1.6
     # via renderers
-jiter==0.20.1
+jiter==0.21.0
     # via
     #   anthropic
     #   openai
@@ -163,7 +163,7 @@ latex2sympy2-extended==1.11.0
     # via math-verify
 loguru==0.8.0
     # via verifiers
-magiccube==0.3.0
+magiccube==1.2.0
     # via reasoning-gym
 markdown-it-py==4.4.0
     # via rich
@@ -173,13 +173,13 @@ math-verify==0.9.0
     # via verifiers
 matplotlib==3.11.2
     # via cellpylib
-mcp==2.2.0
+mcp==2.4.1
     # via verifiers
-mcp-types==2.2.0
+mcp-types==2.4.1
     # via mcp
 mdurl==0.1.2
     # via markdown-it-py
-mpmath==1.3.0
+mpmath==1.4.1
     # via sympy
 multidict==7.3.0
     # via
@@ -215,13 +215,13 @@ numpy==2.5.5 ; python_full_version >= '3.12'
     #   renderers
     #   transformers
     #   verifiers
-openai==2.54.0
+openai==3.76.1
     # via
     #   renderers
     #   verifiers
 openai-harmony==0.0.8
     # via renderers
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
     # via
     #   anthropic
     #   mcp
@@ -250,7 +250,7 @@ prime-pydantic-config==0.4.3
     # via
     #   renderers
     #   verifiers
-prime-sandboxes==0.5.27
+prime-sandboxes==0.5.28
     # via verifiers
 prime-tunnel==0.1.18
     # via verifiers
@@ -258,15 +258,15 @@ propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
-protobuf==6.33.6
+protobuf==7.37.1
     # via
     #   ortools
     #   prime-sandboxes
-protobuf-py==0.1.1
+protobuf-py==0.7.0
     # via connectrpc
-protobuf-py-ext==0.1.1 ; (platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')
+protobuf-py-ext==0.7.0 ; (platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')
     # via protobuf-py
-pyarrow==26.0.1
+pyarrow==27.0.0
     # via datasets
 pycosat==0.6.6
     # via reasoning-gym
@@ -286,9 +286,9 @@ pydantic==2.14.4
     #   verifiers
 pydantic-core==2.50.5
     # via pydantic
-pyfiglet==1.0.2
+pyfiglet==1.0.4
     # via reasoning-gym
-pygments==2.21.0
+pygments==2.21.1
     # via
     #   pytest
     #   rich
@@ -296,7 +296,7 @@ pyjwt==2.15.1
     # via mcp
 pyparsing==3.3.4
     # via matplotlib
-pyqwest==0.15.0
+pyqwest==0.16.0
     # via
     #   connectrpc
     #   prime-sandboxes
@@ -306,7 +306,7 @@ python-dateutil==4.0.0
     # via
     #   matplotlib
     #   pandas
-python-multipart==0.0.34
+python-multipart==0.0.37
     # via mcp
 pytz==2026.6
     # via reasoning-gym
@@ -325,11 +325,11 @@ referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2026.12.10
+regex==2026.12.25
     # via
     #   tiktoken
     #   transformers
-renderers==0.3.0
+renderers==0.4.1
     # via verifiers
 requests==2.34.2
     # via tiktoken
@@ -353,9 +353,9 @@ sniffio==1.3.1
     #   openai
 sortedcontainers==2.4.0
     # via hypothesis
-sse-starlette==4.0.1
+sse-starlette==4.0.3
     # via mcp
-starlette==1.10.0
+starlette==1.11.2
     # via
     #   mcp
     #   sse-starlette
@@ -363,7 +363,7 @@ sympy==1.14.0
     # via
     #   latex2sympy2-extended
     #   reasoning-gym
-tabulate==0.9.0
+tabulate==0.10.0
     # via reasoning-gym
 tenacity==9.2.1
     # via
@@ -372,7 +372,7 @@ tenacity==9.2.1
     #   verifiers
 tiktoken==0.14.0
     # via renderers
-tokenizers==0.23.3
+tokenizers==1.0.1
     # via transformers
 tomli==2.5.0
     # via prime-pydantic-config
@@ -392,7 +392,7 @@ truststore==0.10.5 ; sys_platform != 'emscripten'
     # via
     #   httpcore2
     #   httpx2
-typer==0.29.4
+typer==0.30.1
     # via transformers
 typing-extensions==4.16.0
     # via
@@ -428,7 +428,7 @@ uvicorn==0.58.0
     # via
     #   mcp
     #   verifiers
-verifiers==0.5.1
+verifiers==0.5.2
     # via opsgym (pyproject.toml)
 win32-setctime==1.2.1 ; sys_platform == 'win32'
     # via loguru
