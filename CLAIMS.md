@@ -28,6 +28,7 @@ written by the run itself.
 | label | recorded by the run | not recorded |
 |---|---|---|
 | **v0-run** | Python 3.13.15, OR-Tools 9.15.6755, 1 CP-SAT worker, 60 s limit, 6 processes, 39 s wall (`baselines_v0.md` header) | the machine. The docs describe it only as a shared machine under heavy load. |
+| **swap-run** | Darwin arm64, 10 logical cores, Python 3.13.18, OR-Tools 9.15.6755, 1 CP-SAT worker, 60 s limit, 2 processes, 1 s wall ([summary](benchmarks/results/roster_repair_swap/baselines_v0.md)) | CPU model reported by the runner as `arm`. The host was an Apple M4. |
 | **LLM-i9** | Intel Core i9-12950HX (24 threads), shared, load average 40–90, CPU only; llama.cpp `llama-server` b13171 (commit `88405c1af`), 4 threads, one request at a time; Python 3.13.15, OR-Tools 9.15.6755 (`*.meta.json`) | nothing material |
 | **roles-run** | x86_64, CPU only, Python 3.13.15, OR-Tools 9.15.6755, 1 CP-SAT worker, 8 processes (`roles_v0_*.md` headers) | the CPU model. Reported in `docs/roles.md`: a shared 24-thread Intel i9-12950HX. |
 | **streams-run** | Python 3.12.14, OR-Tools 9.15.6755, 8 processes, 633 s wall (`streams_v0.md` header) | the CPU model. Reported: Intel i9-12950HX, CPU only. |
@@ -41,6 +42,10 @@ into every new summary.
 - **B**: `python benchmarks/benchmark.py --seeds 30 --jobs 6`. It produced
   `benchmarks/results/baselines_v0.{csv,md}` at commit `226a232`. CI reruns seeds 0–1
   of every cell with `--check-committed` on every push.
+- **B-swap** ran the frozen roster repair policies once on the test split with
+  `OPSGYM_SOLVER_WORKERS=1 python benchmarks/benchmark.py --split test --seeds 30 --families roster_repair --jobs 2 --out-dir benchmarks/results/roster_repair_swap`.
+  The summary records the local commit `9242de7`. Its Git tree (`b370196`) is
+  identical to the published commit `1031909`. Only commit metadata changed.
 - **L**: the language-model run. The server, run and re-score commands are in
   [`docs/baselines.md`](docs/baselines.md#language-model-baselines):
   `python -m opsgym.baselines.llm --base-url http://127.0.0.1:18731/v1 --model qwen2.5-1.5b-instruct-q4_k_m --label qwen2.5-1.5b-instruct-q4_k_m --families all --difficulties easy --seeds 30 --max-tokens 256`,
@@ -75,6 +80,14 @@ into every new summary.
 | the benchmark took about 40 s with 6 processes | `baselines_v0.md` header (wall time 39 s) | B | 226a232 | v0-run |
 | CI recomputes seeds 0–1 for every family and difficulty and matches the committed CSV | `.github/workflows/ci.yml` ("Benchmark smoke") | `python benchmarks/benchmark.py --seeds 2 --jobs 2 --check-committed` | every push to main | CI |
 | CP-SAT settings: 1 worker, `random_seed = 0`, `linearization_level = 2`, 60 s limit | `src/opsgym/families/_util.py`; `baselines_v0.md` header | n/a (definitions) | 4640385 | n/a |
+
+## Roster repair with swap chains
+
+| claim | evidence | command | commit | hardware |
+|---|---|---|---|---|
+| Direct substitutes, chains of two or three employees, at most 64 attempts per instance | [`MAX_CHAIN`, `MAX_CHAIN_ATTEMPTS` and `_swap_chain`](src/opsgym/families/roster_repair.py) | definition | 1031909 | n/a |
+| Feasible counts and mean rewards ± 95% CI for greedy and swap_chain on test seeds 0–29 at each difficulty. Greedy attains the optimum on each feasible hard task. | [per-seed rows](benchmarks/results/roster_repair_swap/baselines_v0.csv), [summary](benchmarks/results/roster_repair_swap/baselines_v0.md) | B-swap | 9242de7 | swap-run |
+| Paired reward gains and remaining headroom ± 95% CI at each difficulty, including 0.006 remaining on hard versus 0.767 in the original run | [swap-chain comparisons](benchmarks/results/roster_repair_swap/baselines_v0.md#roster-repair-with-swap-chains), [original headroom](benchmarks/results/baselines_v0.md#paired-comparisons-and-headroom) | B-swap and B | 9242de7 and 226a232 | swap-run and v0-run |
 
 ## Language-model floor: README, docs/baselines.md
 

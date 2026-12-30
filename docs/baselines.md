@@ -2,12 +2,14 @@
 
 Non-learned reference results for every opsgym family and difficulty: a random
 baseline, a greedy heuristic, and the exact solver optimum. They are measured on the
-first 30 seeds of the test split. Every non-learned number on this page comes from
+first 30 seeds of the test split. The original comparison comes from
 [`benchmarks/results/baselines_v0.csv`](../benchmarks/results/baselines_v0.csv)
 (one row per family, difficulty, seed and policy), produced by
 [`benchmarks/benchmark.py`](../benchmarks/benchmark.py). The generated summary is
 [`baselines_v0.md`](../benchmarks/results/baselines_v0.md). The tasks, baselines
 and reward are specified in [`tasks.md`](tasks.md). The
+[swap-chain comparison](#roster-repair-with-swap-chains) uses a separate run on
+the same roster repair tasks. The
 [language-model baselines](#language-model-baselines) come from their own committed
 run, in [`benchmarks/results/llm/`](../benchmarks/results/llm).
 
@@ -57,10 +59,10 @@ What the numbers say:
   both baselines use the same direct-substitution repair
   ([paired comparisons](#paired-comparisons-and-headroom)). Gaps widen with
   difficulty in `jobshop`, `cvrp`, `rostering` and `jobshop_repair`.
-- **Headroom over the best baseline is largest** in `roster_repair` hard (0.77 reward),
+- **Headroom over the original baselines is largest** in `roster_repair` hard (0.77 reward),
   `roster_repair` medium (0.43), `rostering` hard (0.39), `cvrp` hard (0.26) and
-  `jobshop_repair` hard (0.21). These are the cells where a learner has the most to
-  gain over simple constructions.
+  `jobshop_repair` hard (0.21). Allowing [swap chains](#roster-repair-with-swap-chains)
+  closes most of the gap in `roster_repair`.
 - **Feasibility is the hard part in rostering and roster repair.**
   - The greedy rostering construction gets stuck on 2, 5 and 9 of 30 instances
     (easy, medium, hard). The randomised construction with up to 100 restarts
@@ -68,8 +70,9 @@ What the numbers say:
   - In `roster_repair`, the greedy and random repairs both use direct substitution
     only. They succeed on 29, 17 and 7 of 30 instances (greedy) and 29, 17 and 6
     (random), and when they succeed they are near-optimal (mean gap 0.0–2.4%).
-  - The failures are the instances whose absences need a swap chain, which medium
-    and hard deliberately prefer ([`tasks.md#roster_repair`](tasks.md#roster_repair)).
+  - Medium and hard deliberately favour absences that need a swap chain
+    ([`tasks.md#roster_repair`](tasks.md#roster_repair)). Greedy can also fail
+    when an earlier choice blocks a later substitution.
 - **Flagged as near-saturated by the greedy heuristic**, so these cells
   discriminate only weak policies:
   - `knapsack`, every difficulty: greedy gap 1.6–3.5%, headroom ≤ 0.035;
@@ -90,10 +93,9 @@ What the numbers say:
 ## Paired comparisons and headroom
 
 The same tasks for every policy, paired by seed. Values are reward differences,
-mean ± 95% CI. `greedy - random` is the paired difference. `headroom` is the optimum's
-reward (1) minus the better baseline's reward: what a learner can still gain over
-the best non-learned constructions measured here. It is an upper bound on
-improvement, because the optimum is certified.
+mean ± 95% CI. `greedy - random` is the paired difference. In this original run,
+`headroom` is the optimum's reward (1) minus the reward of whichever of `greedy`
+and `random` has the higher mean in that cell.
 
 | family | difficulty | greedy - random (reward) | headroom over best baseline (reward) | best baseline |
 |---|---|---|---|---|
@@ -118,6 +120,35 @@ improvement, because the optimum is certified.
 | roster_repair | easy | 0.002 ± 0.003 | 0.033 ± 0.068 | greedy |
 | roster_repair | medium | 0.005 ± 0.006 | 0.434 ± 0.188 | greedy |
 | roster_repair | hard | 0.038 ± 0.068 | 0.767 ± 0.161 | greedy |
+
+## Roster repair with swap chains
+
+Suppose a late shift needs cover and every available substitute worked last
+night. On medium and hard the rules forbid a night shift followed by a late
+shift. A substitute can still take tonight's night shift, freeing its original
+assignee to cover the late shift.
+
+We developed [`swap_chain`](tasks.md#roster_repair) on the dev split, then ran
+the frozen policy once on test seeds 0–29. The
+[per-seed rows](../benchmarks/results/roster_repair_swap/baselines_v0.csv) and
+[generated summary](../benchmarks/results/roster_repair_swap/baselines_v0.md)
+include a fresh run of `greedy` on the same instances.
+
+Reward columns show means and 95% Student t confidence intervals over all seeds.
+Infeasible answers score zero. We subtract rewards **within each seed** before
+computing the interval for the gain. Remaining headroom is 1 minus the new reward.
+
+| difficulty | greedy feasible | greedy reward | swap_chain feasible | swap_chain reward | paired gain | remaining headroom |
+|---|---|---|---|---|---|---|
+| easy | 29/30 | 0.967 ± 0.068 | 30/30 | 1.000 ± 0.000 | 0.033 ± 0.068 | 0.000 ± 0.000 |
+| medium | 17/30 | 0.566 ± 0.188 | 30/30 | 0.998 ± 0.003 | 0.432 ± 0.188 | 0.002 ± 0.003 |
+| hard | 7/30 | 0.233 ± 0.161 | 30/30 | 0.994 ± 0.004 | 0.761 ± 0.159 | 0.006 ± 0.004 |
+
+On hard, headroom fell from 0.767 to 0.006. The main gain was finding feasible
+repairs. Greedy already attained the optimum whenever it succeeded on hard.
+The new policy stops at the first complete repair, so some cost improvements
+remain possible. These results apply to the v0 generator, which favours short
+chains on medium and hard.
 
 ## Language-model baselines
 
@@ -290,6 +321,7 @@ processes in parallel, so treat them as indicative only:
   - `random`: the family's random baseline. Its RNG is seeded with
     `sha256("benchmark-random:<family>:<difficulty>:<seed>")`, so it is reproducible.
   - `greedy`: the family's greedy heuristic.
+  - `swap_chain`: short chains with backtracking in the separate roster repair run.
   - `noop`: repair families only; resubmit the broken plan.
   - `optimum`: the reference solution.
 - **Scoring.** Every answer goes through `opsgym.verify` with the default `linear`
@@ -301,20 +333,20 @@ processes in parallel, so treat them as indicative only:
 - **Sealed seeds.** Seeds 0–29 are in the sealed test split. Develop and tune with
   `--split dev` (seeds 10,000 and up), which cannot read a test seed
   ([`environment.md#sealed-evaluation`](environment.md#sealed-evaluation)). The
-  seal was added after this run; the split table predates it.
-- **Code version.** The generated summary records the commit (`226a232`), Python
+  seal was added after the original run and was in place for swap-chain development.
+- **Code version.** The original summary records the commit (`226a232`), Python
   3.13.15 and OR-Tools 9.15.6755. It does not record the machine; the solve times
   above come from a shared machine under heavy load. `benchmark.py` now writes a
   `machine` line (CPU model and core count) into every new summary. All columns except `solve_seconds` are
   deterministic. CI recomputes seeds 0–1 for every family and difficulty on a fresh
-  runner and checks that they match the committed CSV exactly
-  (`--check-committed`).
+  runner and checks them against the original CSV for existing policies and the
+  separate roster repair CSV for `swap_chain` (`--check-committed`).
 
 Reproduce:
 
 ```bash
 pip install -e .
-python benchmarks/benchmark.py --seeds 30 --jobs 6            # about 40 s here with 6 processes
+python benchmarks/benchmark.py --seeds 30 --jobs 6 --out-dir out/baselines
 python benchmarks/benchmark.py --seeds 2 --check-committed    # what CI runs
 python benchmarks/benchmark.py --split dev --seeds 30 --jobs 6  # development runs (dev seeds)
 ```

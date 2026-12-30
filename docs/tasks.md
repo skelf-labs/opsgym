@@ -418,5 +418,12 @@ restoring feasibility with as little disruption as possible.
 - `greedy`: unassign rostered employees who became unavailable, then fill each
   short (day, shift) with the cheapest eligible employee (direct substitution
   only). It cannot perform swap chains, so it fails on instances that need one.
+- `swap_chain` tries a direct substitute first, then same-day chains of two or
+  three employees. A worker can change shifts if another worker covers the
+  shift they leave or it has spare staff. Within each length, prefer the lowest
+  increase in total cost, breaking ties by employee ID. If a later vacancy
+  cannot be filled, backtrack over moves and the order of vacancies. Stop at
+  the first complete repair or fall back to `greedy` after at most 64 attempted
+  chains per instance, counting direct substitutes.
 - `random`: the same with uniformly random eligible employees.
 - `noop`: resubmit the current roster. Infeasible by construction.
