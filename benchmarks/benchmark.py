@@ -1,5 +1,5 @@
 """Baselines for every (family, difficulty): random, greedy, extra family baselines
-(``noop`` for the repair families) and the exact solver optimum.
+(``noop`` for the repair families, ``swap_chain`` for roster repair) and the exact solver optimum.
 
 Writes one CSV row per (family, difficulty, seed, policy) and a Markdown summary
 with mean +/- 95% CI (Student t). See docs/baselines.md.
@@ -104,7 +104,7 @@ def run_cell(args: Sequence) -> List[Dict[str, object]]:
     return rows
 
 
-POLICY_ORDER = ["random", "greedy", "noop", "optimum"]
+POLICY_ORDER = ["random", "greedy", "swap_chain", "noop", "optimum"]
 
 
 def fmt(m: Optional[float], ci: Optional[float], pct: bool = False) -> str:
@@ -139,9 +139,10 @@ def summarise(rows: List[Dict[str, object]], meta: Dict[str, str]) -> str:
                 out.append(f"| {fam} | {diff} | {pol} | {len(feas)}/{n} | {fmt(gm, gci, pct=True)} | {fmt(rm, rci)} |")
     out += ["", "## Paired comparisons and headroom", "",
             "Per seed, same task. `greedy - random`: reward difference. `headroom`: optimum reward (1) minus "
-            "the best non-learned baseline's reward, i.e. what a learner could still gain over greedy or random.", "",
+            "the reward of the baseline with the highest mean in the cell.", "",
             "| family | difficulty | greedy - random (reward) | headroom over best baseline (reward) | best baseline |",
             "|---|---|---|---|---|"]
+    swap_rows = []
     for fam in FAMILIES:
         for diff in DIFFICULTIES:
             g = {int(r["seed"]): float(r["reward"]) for r in groups.get((fam, diff, "greedy"), [])}
@@ -150,10 +151,22 @@ def summarise(rows: List[Dict[str, object]], meta: Dict[str, str]) -> str:
             if not seeds:
                 continue
             dm, dci = mean_ci([g[s] - rnd[s] for s in seeds])
-            best = "greedy" if statistics.fmean(g[s] for s in seeds) >= statistics.fmean(rnd[s] for s in seeds) else "random"
-            pick = g if best == "greedy" else rnd
-            hm, hci = mean_ci([1.0 - pick[s] for s in seeds])
+            scores = {"greedy": g, "random": rnd}
+            if (fam, diff, "swap_chain") in groups:
+                swap = {int(r["seed"]): float(r["reward"]) for r in groups[(fam, diff, "swap_chain")]}
+                if swap.keys() != g.keys() or g.keys() != rnd.keys():
+                    raise ValueError("swap_chain comparisons require the same seeds for all three policies")
+                scores["swap_chain"] = swap
+                delta = mean_ci([swap[s] - g[s] for s in seeds])
+                remaining = mean_ci([1.0 - swap[s] for s in seeds])
+                swap_rows.append(f"| {diff} | {fmt(*delta)} | {fmt(*remaining)} |")
+            best = max(scores, key=lambda p: statistics.fmean(scores[p][s] for s in seeds))
+            hm, hci = mean_ci([1.0 - scores[best][s] for s in seeds])
             out.append(f"| {fam} | {diff} | {fmt(dm, dci)} | {fmt(hm, hci)} | {best} |")
+    if swap_rows:
+        out += ["", "## Roster repair with swap chains", "",
+                "Reward differences paired by seed, including infeasible answers.", "",
+                "| difficulty | swap_chain - greedy | 1 - swap_chain |", "|---|---|---|", *swap_rows]
     out += ["", "## Reference solves", "", "| family | difficulty | proven optimal | median s | max s |",
             "|---|---|---|---|---|"]
     for fam in FAMILIES:
@@ -224,6 +237,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.check_committed:
         with committed.open() as f:
             ref = {(r["family"], r["difficulty"], r["seed"], r["policy"]): r for r in csv.DictReader(f)}
+        # Keep the original v0 rows authoritative for every pre-existing policy.
+        if any(r["policy"] == "swap_chain" for r in rows):
+            with (committed.parent / "roster_repair_swap" / committed.name).open() as f:
+                ref.update({(r["family"], r["difficulty"], r["seed"], r["policy"]): r
+                            for r in csv.DictReader(f) if r["policy"] == "swap_chain"})
         bad = 0
         for r in rows:
             key = (r["family"], r["difficulty"], str(r["seed"]), r["policy"])

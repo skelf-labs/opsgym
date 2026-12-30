@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import copy
 import random
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from ..core import Check, Family, Reference, register_family
 from ._util import ANSWER_FOOTER
@@ -37,6 +37,9 @@ from .rostering import (
 )
 
 Instance = Dict[str, Any]
+Moves = Tuple[Tuple[int, str], ...]
+MAX_CHAIN = 3
+MAX_CHAIN_ATTEMPTS = 64
 
 
 def improve(inst: Instance, roster: List[str], passes: int = 20) -> List[str]:
@@ -82,6 +85,50 @@ def _count(rows: List[List[str]], d: int, s: str) -> int:
 
 def changes(plan: List[str], roster: List[str]) -> int:
     return sum(1 for a, b in zip(plan, roster) for x, y in zip(a, b) if x != y)
+
+
+def _without_absences(inst: Instance) -> List[List[str]]:
+    rows = [list(r) for r in inst["current_plan"]]
+    for row, unavailable in zip(rows, inst["unavailable"]):
+        for day in unavailable:
+            row[day] = OFF
+    return rows
+
+
+def _chains(
+    inst: Instance, rows: List[List[str]], day: int, shift: str, path: Tuple[str, ...] = ()
+) -> Iterator[Tuple[int, int, Moves]]:
+    """Yield (length, cost change, moves) for each chain filling one vacancy.
+
+    Each move covers the vacancy and opens one on the employee's old shift,
+    unless they were off or that shift has spare staff. A simple path visits
+    each shift once, so each employee moves at most once and can be checked
+    against the rows before this chain. Sorting breaks cost ties by employee ID.
+    """
+    path = path + (shift,)
+    for e, row in enumerate(rows):
+        old = row[day]
+        if old in path:
+            continue  # A repeated shift would just cycle the vacancy.
+        row[day] = OFF
+        eligible = can_take(inst, rows, e, day, shift)
+        row[day] = old
+        if not eligible:
+            continue
+        original = inst["current_plan"][e][day]
+        cost = marginal_cost(inst, e, day, shift)
+        if old != OFF:
+            cost -= marginal_cost(inst, e, day, old)
+        if old == original:
+            cost += inst["change_cost"]
+        elif shift == original:
+            cost -= inst["change_cost"]
+        move = ((e, shift),)
+        if old == OFF or _count(rows, day, old) > inst["requirements"][day][inst["shifts"].index(old)]:
+            yield 1, cost, move
+        elif len(path) < MAX_CHAIN:
+            for length, extra, tail in _chains(inst, rows, day, old, path):
+                yield length + 1, cost + extra, move + tail
 
 
 def describe(dis: Dict[str, Any]) -> str:
@@ -266,10 +313,7 @@ class RosterRepair(Family):
         """Unassign rostered employees who became unavailable, then fill each short
         (day, shift) with an eligible employee: cheapest by shift cost (ties: lower
         number), or uniformly at random when ``rng`` is given."""
-        rows = [list(r) for r in inst["current_plan"]]
-        for e in range(inst["n_employees"]):
-            for d in inst["unavailable"][e]:
-                rows[e][d] = OFF
+        rows = _without_absences(inst)
         for d in range(inst["n_days"]):
             for si, s in enumerate(inst["shifts"]):
                 while _count(rows, d, s) < inst["requirements"][d][si]:
@@ -289,8 +333,46 @@ class RosterRepair(Family):
     def random_solution(self, inst: Instance, rng: random.Random) -> Dict[str, Any]:
         return self._repair(inst, rng)
 
+    def _swap_chain(self, inst: Instance) -> Dict[str, Any]:
+        """Try direct substitutes first, then short chains. Stop at the first complete repair."""
+        rows = _without_absences(inst)
+        gaps = [
+            (day, shift)
+            for day, requirements in enumerate(inst["requirements"])
+            for shift, need in zip(inst["shifts"], requirements)
+            for _ in range(need - _count(rows, day, shift))
+        ]
+        attempts = 0
+
+        def fill(pending: List[Tuple[int, str]]) -> bool:
+            nonlocal attempts
+            if not pending:
+                return True
+            # Fixing a neighbouring day can unlock a previously forbidden shift.
+            # Try another gap first if every chain here leads to a dead end.
+            for i, (day, shift) in enumerate(pending):
+                for _, _, moves in sorted(_chains(inst, rows, day, shift)):
+                    if attempts >= MAX_CHAIN_ATTEMPTS:
+                        return False
+                    attempts += 1
+                    before = [(e, rows[e][day]) for e, _ in moves]
+                    for e, new in moves:
+                        rows[e][day] = new
+                    if fill(pending[:i] + pending[i + 1:]):
+                        return True
+                    for e, old in before:
+                        rows[e][day] = old
+            return False
+
+        if not fill(gaps):
+            return self.heuristic(inst)
+        return {"roster": ["".join(row) for row in rows]}
+
     def baselines(self):
-        return {"noop": lambda inst, rng=None: {"roster": list(inst["current_plan"])}}
+        return {
+            "noop": lambda inst, rng=None: {"roster": list(inst["current_plan"])},
+            "swap_chain": self._swap_chain,
+        }
 
 
 register_family(RosterRepair())
