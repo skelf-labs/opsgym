@@ -1,4 +1,4 @@
-"""The opsgym ``MCPEnvironment``: one base-family task per episode."""
+"""The opsgym ``MCPEnvironment``: one base or roles task per episode."""
 
 from __future__ import annotations
 
@@ -10,13 +10,16 @@ from openenv.core.env_server.mcp_environment import MCPEnvironment
 from openenv.core.env_server.mcp_types import CallToolAction
 from openenv.core.env_server.types import Action, Observation, State
 
+from ... import roles
 from ...api import generate
 from ...core import DEFAULT_TIME_LIMIT, DIFFICULTIES
 from ...families import FAMILIES
+from ...roles import seal
 from ...splits import SPLITS, is_test_seed, sealed, split_of
 from ..trl import TRAINING_SPLITS, OpsToolEnv
 
 TOOLS = ("get_task", "check", "submit")
+ROLE_FAMILIES = {f"roles_{name}": name for name in roles.ROLE_FAMILIES}
 
 
 class OpsGymState(State):
@@ -36,7 +39,7 @@ class OpsGymEnvironment(MCPEnvironment):
     """One opsgym task per episode, operated through MCP tools.
 
     Args:
-        family: default family for :meth:`reset` (one of ``opsgym.FAMILIES``).
+        family: default family for :meth:`reset` (a base family, ``roles_jobshop`` or ``roles_roster``).
         difficulty: default difficulty (``easy``, ``medium`` or ``hard``).
         split: split that seedless resets draw from, ``train`` (default) or ``dev``.
             The test split is sealed for final evaluation and refused.
@@ -57,8 +60,7 @@ class OpsGymEnvironment(MCPEnvironment):
         max_tool_calls: int = 32,
         time_limit: float = DEFAULT_TIME_LIMIT,
     ):
-        _check_choice("family", family, FAMILIES)
-        _check_choice("difficulty", difficulty, DIFFICULTIES)
+        _check_task(family, difficulty)
         _check_split(split)
         self.family, self.difficulty, self.split = family, difficulty, split
         self.max_tool_calls = max_tool_calls
@@ -77,15 +79,16 @@ class OpsGymEnvironment(MCPEnvironment):
         @mcp.tool
         def check(answer: str) -> str:
             """Check a candidate answer without ending the episode: whether it is feasible,
-            its rule violations and, if feasible, its objective value. Pass the answer as a
-            JSON object string in the format the task asks for."""
+            its rule violations and, if feasible, its objective value or repair distance.
+            For roles, only public rules are checked. Pass the answer as a JSON object
+            string in the format the task asks for."""
             return tools().check(answer)
 
         @mcp.tool
         def submit(answer: str) -> str:
-            """Submit the final answer as a JSON object string. It is scored against the
-            exact optimum (reward 0 if infeasible or unreadable, else 1 - gap) and the
-            episode ends."""
+            """Submit the final answer as a JSON object string and end the episode.
+            The task's verifier scores it: base rewards are in [0, 1], roles rewards
+            in [-1, 1]."""
             return tools().submit(answer)
 
         super().__init__(mcp)
@@ -110,8 +113,7 @@ class OpsGymEnvironment(MCPEnvironment):
         """
         family = family or self.family
         difficulty = difficulty or self.difficulty
-        _check_choice("family", family, FAMILIES)
-        _check_choice("difficulty", difficulty, DIFFICULTIES)
+        _check_task(family, difficulty)
         if seed is None:
             split = split or self.split
             _check_split(split)
@@ -126,14 +128,17 @@ class OpsGymEnvironment(MCPEnvironment):
                 )
             if split is not None and split_of(seed) != split:
                 raise ValueError(f"seed {seed} is in the {split_of(seed)} split, not {split}")
-        with sealed():
-            task = generate(family, seed, difficulty, time_limit=self._tools._time_limit)
+        if family in ROLE_FAMILIES:
+            task = roles.generate(ROLE_FAMILIES[family], seed, setting=difficulty)
+        else:
+            with sealed():
+                task = generate(family, seed, difficulty, time_limit=self._tools._time_limit)
         self._prompt = self._tools._start(task)
         self._state = OpsGymState(
             episode_id=episode_id or str(uuid4()),
             step_count=0,
-            family=task.family,
-            difficulty=task.difficulty,
+            family=family,
+            difficulty=difficulty,
             seed=task.seed,
             split=split_of(task.seed),
             task_id=task.id,
@@ -145,8 +150,8 @@ class OpsGymEnvironment(MCPEnvironment):
             metadata={
                 "prompt": self._prompt,
                 "task_id": task.id,
-                "family": task.family,
-                "difficulty": task.difficulty,
+                "family": family,
+                "difficulty": difficulty,
                 "seed": task.seed,
                 "tools": list(TOOLS),
             },
@@ -196,6 +201,16 @@ class OpsGymEnvironment(MCPEnvironment):
     @property
     def state(self) -> OpsGymState:
         return self._state
+
+
+def _check_task(family: str, difficulty: str) -> None:
+    _check_choice("family", family, (*FAMILIES, *ROLE_FAMILIES))
+    if family in ROLE_FAMILIES:
+        if difficulty in seal.SEALED_SETTINGS:
+            raise ValueError(f"roles setting {difficulty!r} is sealed for final evaluation")
+        _check_choice("difficulty", difficulty, roles.PUBLIC_SETTINGS)
+    else:
+        _check_choice("difficulty", difficulty, DIFFICULTIES)
 
 
 def _check_choice(name: str, value: str, choices) -> None:

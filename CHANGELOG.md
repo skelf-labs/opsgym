@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `swap_chain` baseline for `roster_repair`, with test-split results in `benchmarks/results/roster_repair_swap/` (#34).
 - `opsgym families --json` and `opsgym generate --params` (#28).
 - `OPSGYM_SEAL_TEST=1` / `opsgym.splits.seal_process()` seal the test split in every thread and child process; `sealed()` is documented as per-thread (#31).
+- OpenEnv server: the roles families, scored by `opsgym.roles.verify` (#53).
 
 ## [0.2.0] - 2026-12-24
 

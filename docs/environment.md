@@ -285,12 +285,20 @@ WebSocket and MCP, for trainers and hubs that load OpenEnv environments. Start i
 with `python -m opsgym.integrations.openenv` (or
 `uvicorn opsgym.integrations.openenv.app:app`). `reset` takes `family`,
 `difficulty`, `seed` and `split`; without a seed it takes the next unused seed of
-the train split (or `dev`), and a seed in the sealed test split is refused. The
-MCP tools are `get_task` (the prompt and the tool protocol), `check` (feasibility,
-violations and objective, without the reference; at most 8 per episode) and
-`submit` (scored by `opsgym.verify`; ends the episode). The terminal observation
-has `done=True` and `reward` equal to the verifier's reward, and `state()` carries
-the full `Score`. Tool calls count toward the episode, and return `done` and
+the train split (or `dev`), and a seed in the sealed test split is refused.
+Alongside the base families, `roles_jobshop` and `roles_roster` take a public
+[roles setting](roles.md#sealed-evaluation) as `difficulty`. The `heldout` and
+`heldout_kinds` settings are sealed for every seed.
+
+The MCP tools are `get_task` (the prompt and tool protocol), `check` (feasibility
+and rule violations, without the reference or reward; at most 8 per episode)
+and `submit` (scores the answer and ends the episode). For a feasible answer,
+`check` reports the objective on base tasks or the repair distance on roles tasks.
+It checks only public rules, leaving commitments and the escalation verdict for
+`submit`. Base tasks use `opsgym.verify` with rewards in [0, 1]. Roles tasks use
+`opsgym.roles.verify` with rewards in [-1, 1]. The terminal observation has
+`done=True` and `reward` equal to the verifier's reward, and `state()` carries
+the full `Score` or `RoleScore`. Tool calls count toward the episode, and return `done` and
 `reward`, when sent as `step(CallToolAction(...))`; OpenEnv's `call_tool` is the
 plain MCP path and does not. An episode that reaches `max_tool_calls` (default 32) without a
 submission ends with reward 0. Defaults come from `OPSGYM_FAMILY`,
@@ -298,7 +306,7 @@ submission ends with reward 0. Defaults come from `OPSGYM_FAMILY`,
 [`integrations/openenv/`](../integrations/openenv) has the `openenv.yaml` manifest and a
 Dockerfile; [`examples/python/openenv_client.py`](../examples/python/openenv_client.py) is a
 scripted client. Its tests run a scripted episode per family over WebSocket and check
-the reward equals `opsgym.verify`'s; CI also runs `openenv validate --url` against
+the reward matches the corresponding verifier's; CI also runs `openenv validate --url` against
 the running server. Tested against openenv 1.2.0. The server has no authentication;
 bind it to localhost or a private network.
 

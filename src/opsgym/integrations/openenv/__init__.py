@@ -1,8 +1,8 @@
-"""OpenEnv server for the base families (experimental; needs ``opsgym[openenv]``).
+"""OpenEnv server for the base and roles families (experimental; needs ``opsgym[openenv]``).
 
 One task per episode, operated through three MCP tools: ``get_task`` (the prompt
-and the tool protocol), ``check`` (verifier feedback without the reference) and
-``submit`` (scored by :func:`opsgym.verify`; ends the episode). The terminal
+and the tool protocol), ``check`` (public rules without the reference) and
+``submit`` (scored by :func:`opsgym.verify` or :func:`opsgym.roles.verify`; ends the episode). The terminal
 observation carries ``done=True`` and ``reward`` = the verifier's reward.
 
     python -m opsgym.integrations.openenv          # serve on 127.0.0.1:8000

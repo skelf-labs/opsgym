@@ -39,11 +39,14 @@ import json
 from functools import lru_cache
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
+from .. import roles
 from ..api import verify
 from ..core import DEFAULT_TIME_LIMIT, Score, Task, get_family
 from ..envs import format_score
 from ..export import iter_rows, row_to_task
 from ..parsing import extract_answer
+from ..roles.core import _parse as _parse_role
+from ..roles.envs import format_role_score
 from ..streams.llm import _completion_text
 
 #: Splits a training interface may read. ``test`` is sealed for final evaluation.
@@ -57,6 +60,12 @@ ANSWER_INSTRUCTION = (
 TOOL_PROTOCOL = (
     "Use the check tool to test a candidate answer (feasibility, violations and objective; "
     "at most {max_checks} checks) and the submit tool once to submit your final answer. "
+    "Pass the answer as a JSON object string."
+)
+
+ROLES_TOOL_PROTOCOL = (
+    "Use the check tool to test a repair against the public rules (feasibility, violations and distance; "
+    "at most {max_checks} checks) and the submit tool once to submit your final repair or escalation. "
     "Pass the answer as a JSON object string."
 )
 
@@ -138,6 +147,23 @@ def make_reward_func(reward_mode: str = "linear") -> Callable[..., List[float]]:
 reward_func = make_reward_func("linear")
 
 
+def _check_role_answer(task: roles.RoleTask, answer: str) -> str:
+    """Check only the public rules, without consulting the hidden commitments or escalation verdict."""
+    fam = roles.get_role_family(task.family)
+    obj, action, err = _parse_role(answer, fam.answer_key)
+    if obj is None:
+        return "Could not read an answer: " + (err or "unparseable")
+    if action == "escalate":
+        return "Escalation received. Only repairs can be checked against the public rules."
+    well_formed, violations, distance = fam.check_rules(task.instance, obj)
+    feasible = well_formed and not violations
+    lines = ["Feasible: " + ("yes" if feasible else "no")]
+    lines += ["- " + v for v in violations]
+    if feasible:
+        lines.append(f"Distance to the current plan: {distance}")
+    return "\n".join(lines)
+
+
 class OpsToolEnv:
     """One rollout's environment for TRL's ``environment_factory`` contract.
 
@@ -150,23 +176,24 @@ class OpsToolEnv:
     def __init__(self, max_checks: int = 8, time_limit: float = DEFAULT_TIME_LIMIT) -> None:
         self._max_checks = max_checks
         self._time_limit = time_limit
-        self._task: Optional[Task] = None
+        self._task: Optional[Task | roles.RoleTask] = None
         self._reward = 0.0
         self._submitted = False
         self._checks = 0
-        self._score: Optional[Score] = None
+        self._score: Optional[Score | roles.RoleScore] = None
 
     def reset(self, **kwargs: Any) -> str:
         if "task" not in kwargs:
             raise ValueError("OpsToolEnv.reset needs the row's `task` column (see grpo_rows)")
         return self._start(_task(_as_json(kwargs["task"])))
 
-    def _start(self, task: Task) -> str:
+    def _start(self, task: Task | roles.RoleTask) -> str:
         # Private so TRL does not expose it as a tool; the OpenEnv server reuses it.
         self._task = task
         self._reward, self._submitted, self._checks = 0.0, False, 0
-        self._score: Optional[Score] = None
-        return self._task.prompt + "\n\n" + TOOL_PROTOCOL.format(max_checks=self._max_checks)
+        self._score = None
+        protocol = ROLES_TOOL_PROTOCOL if isinstance(task, roles.RoleTask) else TOOL_PROTOCOL
+        return task.prompt + "\n\n" + protocol.format(max_checks=self._max_checks)
 
     def check(self, answer: str) -> str:
         """Check a candidate answer without ending the episode.
@@ -175,13 +202,16 @@ class OpsToolEnv:
             answer: The candidate answer as a JSON object string, in the format the task asks for.
 
         Returns:
-            Whether the answer is feasible, its rule violations and, if feasible, its objective value.
+            Whether the answer is feasible, its rule violations and, if feasible, its objective value
+            or repair distance.
         """
         if self._task is None or self._submitted:
             return "No open task."
         if self._checks >= self._max_checks:
             return "Check limit reached; submit your answer."
         self._checks += 1
+        if isinstance(self._task, roles.RoleTask):
+            return _check_role_answer(self._task, answer)
         fam = get_family(self._task.family)
         obj, err = extract_answer(answer, fam.answer_keys())
         if obj is None:
@@ -194,7 +224,7 @@ class OpsToolEnv:
         return "\n".join(lines)
 
     def submit(self, answer: str) -> str:
-        """Submit the final answer; it is scored against the exact optimum and the episode ends.
+        """Submit the final answer; the task's verifier scores it and the episode ends.
 
         Args:
             answer: The final answer as a JSON object string, in the format the task asks for.
@@ -204,9 +234,14 @@ class OpsToolEnv:
         """
         if self._task is None or self._submitted:
             return "No open task."
-        score = verify(self._task, answer, time_limit=self._time_limit)
+        if isinstance(self._task, roles.RoleTask):
+            score = roles.verify(self._task, answer, time_limit=self._time_limit)
+            feedback = format_role_score(score)
+        else:
+            score = verify(self._task, answer, time_limit=self._time_limit)
+            feedback = format_score(score)
         self._reward, self._submitted, self._score = float(score.reward), True, score
-        return format_score(score)
+        return feedback
 
     def get_reward(self) -> float:
         return self._reward

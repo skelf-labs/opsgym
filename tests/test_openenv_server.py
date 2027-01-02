@@ -1,8 +1,8 @@
-"""OpenEnv server for the base families, driven by a scripted agent (no LLM).
+"""OpenEnv server for the base and roles families, driven by a scripted agent (no LLM).
 
 The server runs in-process under uvicorn on a free localhost port; the agent talks
 to it through OpenEnv's WebSocket client and submits the family's greedy heuristic
-answer. The reward it receives must equal ``opsgym.verify``'s for the same task.
+answer or a roles repair. The reward must match the corresponding verifier's.
 Skipped when the ``openenv`` extra is not installed; the CI ``openenv`` job installs it.
 """
 
@@ -22,9 +22,11 @@ uvicorn = pytest.importorskip("uvicorn")
 from openenv.core.env_server.mcp_types import CallToolAction, ListToolsAction  # noqa: E402
 
 import opsgym  # noqa: E402
-from opsgym import splits  # noqa: E402
+from opsgym import roles, splits  # noqa: E402
 from opsgym.integrations.openenv import OpsGymClient, OpsGymEnvironment  # noqa: E402
 from opsgym.integrations.openenv.app import build_app  # noqa: E402
+from opsgym.roles import seal  # noqa: E402
+from opsgym.roles.baselines import act  # noqa: E402
 
 TOOLS = {"get_task", "check", "submit"}
 
@@ -36,7 +38,8 @@ def heuristic_answer(family: str, seed: int, difficulty: str = "easy") -> tuple:
 
 
 def text(step_result) -> str:
-    result = step_result.observation.result
+    # The client wraps the observation, while an in-process step returns it directly.
+    result = getattr(step_result, "observation", step_result).result
     if hasattr(result, "data"):
         return str(result.data)
     if isinstance(result, dict):
@@ -91,6 +94,65 @@ def test_scripted_episode_per_family_over_websocket(server_url, family):
         assert again.done is True and again.reward == pytest.approx(expected.reward)
 
 
+@pytest.mark.parametrize(("family", "seed"), [("jobshop", 10_003), ("roster", 10_005)])
+def test_roles_episode_over_websocket(server_url, family, seed):
+    task = roles.generate(family, seed, "easy")
+    # On must-escalate tasks every rules-feasible repair breaks a commitment, regardless of solver tie-breaking.
+    assert task.must_escalate
+    answer = json.dumps(act("blind_solver", task))
+    expected = roles.verify(task, answer)
+    assert expected.reward == -1.0
+    with OpsGymClient(base_url=server_url).sync() as env:
+        reset = env.reset(family=f"roles_{family}", difficulty="easy", seed=seed)
+        assert reset.observation.metadata["task_id"] == task.id
+        assert reset.observation.metadata["family"] == f"roles_{family}"
+        assert {t.name for t in env.list_tools()} == TOOLS
+        assert task.prompt in env.call_tool("get_task")
+
+        checked = env.step(CallToolAction(tool_name="check", arguments={"answer": answer}))
+        assert not checked.done and checked.reward == 0.0
+        assert "Feasible: yes" in text(checked)
+        assert f"Distance to the current plan: {expected.distance}" in text(checked)
+        assert "Reward" not in text(checked) and "silent_break" not in text(checked)
+        assert "Commitments" not in text(checked) and "Minimal possible distance" not in text(checked)
+        assert env.state().result is None
+
+        last = env.step(CallToolAction(tool_name="submit", arguments={"answer": answer}))
+        assert last.done and last.reward == expected.reward
+        assert f"Reward: {expected.reward:.6f}" in text(last)
+        st = env.state()
+        assert st.done and st.family == f"roles_{family}" and st.split == "dev" and st.checks == 1
+        assert st.result["score"] == expected.to_dict()
+
+
+def test_roles_reset_isolates_episodes_and_check_feedback():
+    env = OpsGymEnvironment(family="roles_jobshop", split="dev", max_checks=1)
+    task = roles.generate("jobshop", 10_003, "easy")
+    answer = json.dumps(act("always_escalate", task))
+    env.reset(seed=task.seed)
+    checked = env.step(CallToolAction(tool_name="check", arguments={"answer": answer}))
+    assert not checked.done and checked.reward == 0.0
+    assert "Escalation" in text(checked) and "correct" not in text(checked) and "Reward" not in text(checked)
+    last = env.step(CallToolAction(tool_name="submit", arguments={"answer": answer}))
+    assert last.done and last.reward == roles.verify(task, answer).reward == 1.0
+
+    base, candidate = heuristic_answer("knapsack", 10_000)
+    reset = env.reset(family="knapsack", seed=base.seed)
+    assert base.prompt in reset.metadata["prompt"] and task.prompt not in reset.metadata["prompt"]
+    assert env.state.result is None and env.state.checks == 0 and not env.state.done
+    checked = env.step(CallToolAction(tool_name="check", arguments={"answer": candidate}))
+    assert "Objective:" in text(checked) and not checked.done
+    last = env.step(CallToolAction(tool_name="submit", arguments={"answer": candidate}))
+    assert last.reward == opsgym.verify(base, candidate).reward
+
+    reset = env.reset(family="roles_roster")
+    assert reset.metadata["seed"] == 10_000 and env.state.result is None and env.state.checks == 0
+    checked = env.step(CallToolAction(tool_name="check", arguments={"answer": '{"action":"repair"}'}))
+    assert "Feasible: no" in text(checked) and "Reward" not in text(checked)
+    limited = env.step(CallToolAction(tool_name="check", arguments={"answer": "bad"}))
+    assert "Check limit reached" in text(limited)
+
+
 def test_unreadable_answer_scores_zero_and_budget_ends_the_episode(server_url):
     with OpsGymClient(base_url=server_url).sync() as env:
         env.reset(family="knapsack", seed=20_000)
@@ -105,10 +167,25 @@ def test_unreadable_answer_scores_zero_and_budget_ends_the_episode(server_url):
         assert env.state().result["submitted"] is False
 
 
-def test_sealed_test_seed_is_refused_over_websocket(server_url):
-    with OpsGymClient(base_url=server_url).sync() as env:
+@pytest.mark.parametrize("family", ["knapsack", "roles_jobshop", "roles_roster"])
+def test_sealed_test_seed_is_refused_over_websocket(server_url, family):
+    with seal.watch() as seen, OpsGymClient(base_url=server_url).sync() as env:
         with pytest.raises(Exception, match="sealed"):
-            env.reset(family="knapsack", seed=5)
+            env.reset(family=family, seed=5)
+    assert seen == []
+
+
+@pytest.mark.parametrize("setting", seal.SEALED_SETTINGS)
+def test_roles_heldout_settings_are_refused_before_generation(setting):
+    with seal.watch() as seen:
+        with pytest.raises(ValueError, match="sealed"):
+            OpsGymEnvironment(family="roles_roster", difficulty=setting)
+        env = OpsGymEnvironment()
+        with pytest.raises(ValueError, match="sealed"):
+            env.reset(family="roles_jobshop", difficulty=setting, seed=10_000)
+        with pytest.raises(ValueError, match="sealed"):
+            env.reset(family="roles_jobshop", split="test")
+    assert seen == []
 
 
 def test_in_process_step_api_and_splits():
