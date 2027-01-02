@@ -439,6 +439,7 @@ to the single-decision tasks here.
 | [`train/`](train) | the GRPO recipe (a separate, locked uv project): `recipe.py`, `grpo.py`, `eval_checkpoint.py`, `run.sh`, `configs/` ([`docs/training.md`](docs/training.md)) |
 | [`benchmarks/`](benchmarks) | `benchmark.py`, `roles_benchmark.py`, `streams_benchmark.py`; their committed outputs are in `benchmarks/results/` (`baselines_v0.*`, `llm/`, `roles/`, `streams/`) |
 | [`docs/`](docs) | the contracts: [`tasks.md`](docs/tasks.md), [`environment.md`](docs/environment.md), [`baselines.md`](docs/baselines.md), [`roles.md`](docs/roles.md), [`streams.md`](docs/streams.md); the training recipe: [`training.md`](docs/training.md) |
+| [`docs/adding-a-family.md`](docs/adding-a-family.md) | a checklist for adding a task family, using knapsack as the example |
 | [`documentation/`](documentation) | the MkDocs site published at <https://skelf-labs.github.io/opsgym/>: `mkdocs.yml`, the API reference pages, and `hooks.py`, which serves this README, `docs/`, `CLAIMS.md`, `CHANGELOG.md` and `CONTRIBUTING.md` as site pages |
 | [`examples/`](examples) | `python/quickstart.py`, which CI runs and checks against this README; `python/trl_grpo.py`, GRPO with TRL on the base families; `python/inspect_eval.py`, an Inspect AI evaluation (offline by default); `notebooks/quickstart.ipynb`, the Colab quickstart (CI executes it) |
 | [`tests/`](tests) | pytest suite: verifiers, generators, every Gymnasium ID, seals, integrations |

@@ -88,6 +88,7 @@ nav:
   - Claims / Results: claims.md
   - Changelog: changelog.md
   - Contributing: contributing.md
+  - Adding a task family: adding-a-family.md
 
 extra:
   social:

@@ -54,6 +54,9 @@ exploited by a trained policy, report it privately as described in
 
 ## Adding a task family
 
+Follow the [knapsack walkthrough](docs/adding-a-family.md) for a checklist from
+generation to benchmark rows.
+
 1. Add `src/opsgym/families/<name>.py` with a `Family` subclass and register it.
    It needs a seeded generator (only `random.Random` methods with stable output:
    `random`, `randint`, `randrange`, `choice`, `shuffle`), an ASCII prompt

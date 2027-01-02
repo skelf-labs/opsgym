@@ -24,6 +24,7 @@ ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
 PAGES = {
     "index.md": "README.md",
     "tasks.md": "docs/tasks.md",
+    "adding-a-family.md": "docs/adding-a-family.md",
     "environment.md": "docs/environment.md",
     "baselines.md": "docs/baselines.md",
     "roles.md": "docs/roles.md",
