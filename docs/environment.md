@@ -299,7 +299,7 @@ submission ends with reward 0. Defaults come from `OPSGYM_FAMILY`,
 Dockerfile; [`examples/python/openenv_client.py`](../examples/python/openenv_client.py) is a
 scripted client. Its tests run a scripted episode per family over WebSocket and check
 the reward equals `opsgym.verify`'s; CI also runs `openenv validate --url` against
-the running server. Tested against openenv 1.2.0. The server has no authentication;
+the running server and against a container built from the Dockerfile. Tested against openenv 1.2.0. The server has no authentication;
 bind it to localhost or a private network.
 
 **Export** ([`export.py`](../src/opsgym/export.py)): `opsgym export --split test
