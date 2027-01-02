@@ -40,6 +40,13 @@ test seeds: random 0.20, greedy 0.23, optimum 1.00). Receipt:
 
 ---
 
+## Demo
+
+[![Watch the opsgym demo video](docs/assets/demo-poster.png)](https://github.com/RishiGoswami-code/opsgym/blob/demo-video/opsgym-demo.mp4)
+
+Install, generate a task, score a greedy and a broken schedule, step through a Gymnasium
+episode, and verify an answer file.
+
 ## The problem
 
 Reinforcement learning on reasoning and agentic models needs tasks whose answers a
